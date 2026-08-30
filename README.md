@@ -3,6 +3,8 @@
 A small offline web form that turns a sender + recipient address into a printable
 shipping label PDF. No build step, no dependencies, no server — just open the file.
 
+👉 **Live:** [https://th0masl.github.io/shipping-label-generator/](https://th0masl.github.io/shipping-label-generator/)
+
 ## Usage
 
 ```sh
