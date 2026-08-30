@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f6f8fb">
+<title data-i18n="pageTitle">Shipping Label Generator</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='4' y='6' width='24' height='20' rx='2' fill='%23fff' stroke='%231f6feb' stroke-width='2'/><path d='M8 13h10M8 17h14M8 21h8' stroke='%231f6feb' stroke-width='2' stroke-linecap='round'/></svg>">
+<script>
+try {
+  const savedTheme = localStorage.getItem('nordic-utility-theme');
+  const savedLanguage = localStorage.getItem('shipping-label-language');
+  if (savedTheme === 'light' || savedTheme === 'dark') {
+    document.documentElement.dataset.theme = savedTheme;
+  }
+  if (savedLanguage === 'fr') document.documentElement.lang = 'fr';
+} catch (_) { /* Local preferences are optional. */ }
+</script>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="styles.css">
+<!-- Rewritten by app.js so @page matches the selected format -->
+<style id="page-rule">@page { size: A4 portrait; margin: 0; }</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="app-header__inner">
+    <div class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="app-header__copy">
+      <p class="eyebrow" data-i18n="eyebrow">Local · private · print ready</p>
+      <h1 data-i18n="pageTitle">Shipping Label Generator</h1>
+      <p class="app-header__intro" data-i18n="intro">Turn an address into a clean, correctly sized shipping label.</p>
+    </div>
+    <div class="header-controls">
+      <div class="theme-control" role="group" aria-label="Appearance" data-i18n-aria-label="appearance">
+        <button type="button" data-theme-choice="light" data-i18n="themeLight" aria-pressed="false">Light</button>
+        <button type="button" data-theme-choice="system" data-i18n="themeSystem" aria-pressed="true">System</button>
+        <button type="button" data-theme-choice="dark" data-i18n="themeDark" aria-pressed="false">Dark</button>
+      </div>
+      <div class="language-control" role="group" aria-label="Language" data-i18n-aria-label="language">
+        <button type="button" data-language-choice="en" aria-pressed="true">EN</button>
+        <button type="button" data-language-choice="fr" aria-pressed="false">FR</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="layout">
+
+  <section class="panel panel--form">
+    <!-- autocomplete is off at form level and set explicitly per field below.
+         Left to its own devices the browser guesses field types from the
+         placeholder text and refills this form after a reload with the wrong
+         values in the wrong boxes. -->
+    <form id="label-form" autocomplete="off" novalidate>
+
+      <fieldset class="fs fs--format">
+        <legend data-i18n="labelSize">Label size</legend>
+        <div class="grid">
+          <label class="field field--wide">
+            <span data-i18n="outputFormat">Output format</span>
+            <select id="format" name="format">
+              <option value="a6-on-a4" data-i18n="formatA6">A6 label on an A4 page — cut it out</option>
+              <option value="thermal" data-i18n="formatThermal">100 × 150 mm — thermal label printer</option>
+              <option value="a4-4up" data-i18n="format4up">4 labels per A4 page — 2 × 2 grid</option>
+            </select>
+          </label>
+          <label class="check">
+            <input type="checkbox" id="cutmarks" checked>
+            <span data-i18n="cutBorder">Show cut border</span>
+          </label>
+          <label class="check">
+            <input type="checkbox" id="uppercase" checked>
+            <span><span data-i18n="uppercaseCity">Uppercase recipient city &amp; country</span> <small data-i18n="postalStandard">(postal standard)</small></span>
+          </label>
+          <label class="check">
+            <input type="checkbox" id="bold">
+            <span data-i18n="printBold">Print everything in bold</span>
+          </label>
+
+          <div class="field field--wide">
+            <span>
+              <span data-i18n="textZoom">Text zoom</span>
+              <output for="zoom" id="zoom-value">100 %</output>
+              <button type="button" class="linkbtn" id="zoom-reset" data-i18n="reset">reset</button>
+            </span>
+            <input type="range" id="zoom" min="50" max="250" step="5" value="100">
+            <p class="field-note" id="zoom-note" hidden></p>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset class="fs">
+        <legend><span data-i18n="headingTranslations">Heading translations</span> <small class="legend-note" data-i18n="optional">optional</small></legend>
+        <div class="grid">
+          <label class="field"><span data-i18n="addedFrom">Added to “From / Sender”</span>
+            <input type="text" id="heading-from" list="sender-words" placeholder="Expéditeur"></label>
+          <label class="field"><span data-i18n="addedTo">Added to “To / Deliver to”</span>
+            <input type="text" id="heading-to" list="recipient-words" placeholder="Destinataire"></label>
+          <p class="field-note field--wide" id="heading-preview"></p>
+        </div>
+      </fieldset>
+
+      <fieldset class="fs" data-party="from">
+        <legend><span data-i18n="fromSender">From — sender</span> <button type="button" class="linkbtn" data-clear="from" data-i18n="clear">clear</button></legend>
+        <!-- "section-sender" scopes these to their own autofill group, so
+             picking a suggestion here cannot spill into the recipient block. -->
+        <div class="grid">
+          <label class="field"><span data-i18n="name">Name</span>
+            <input type="text" id="from-name" name="from-name"
+                   autocomplete="section-sender name" placeholder="John Doe"></label>
+          <label class="field"><span><span data-i18n="company">Company</span> <small data-i18n="optional">optional</small></span>
+            <input type="text" id="from-company" name="from-company"
+                   autocomplete="section-sender organization" placeholder=""></label>
+          <label class="field field--wide"><span><span data-i18n="streetAddress">Street address</span> <small data-i18n="oneLine">one line per row</small></span>
+            <textarea id="from-street" name="from-street" rows="2"
+                      autocomplete="section-sender street-address"
+                      placeholder="1 Example Street&#10;Apartment 2"></textarea></label>
+          <label class="field field--small"><span data-i18n="postcode">Postcode</span>
+            <input type="text" id="from-postcode" name="from-postcode"
+                   autocomplete="section-sender postal-code" placeholder="12345"></label>
+          <label class="field"><span data-i18n="city">City</span>
+            <input type="text" id="from-city" name="from-city"
+                   autocomplete="section-sender address-level2" placeholder="Berlin"></label>
+          <label class="field"><span data-i18n="country">Country</span>
+            <input type="text" id="from-country" name="from-country" list="countries"
+                   autocomplete="section-sender country-name" placeholder="Germany"></label>
+          <label class="field"><span><span data-i18n="phone">Phone</span> <small data-i18n="optional">optional</small></span>
+            <input type="tel" id="from-phone" name="from-phone"
+                   autocomplete="section-sender tel" placeholder="+49 30 1234567"></label>
+          <label class="field"><span>Email <small data-i18n="optional">optional</small></span>
+            <input type="email" id="from-email" name="from-email"
+                   autocomplete="section-sender email" placeholder="you@example.com"></label>
+        </div>
+        <label class="check">
+          <input type="checkbox" id="remember-sender" checked>
+          <span data-i18n="rememberSender">Remember my sender details in this browser</span>
+        </label>
+      </fieldset>
+
+      <div class="swap-row">
+        <button type="button" id="swap" class="btn btn--ghost" title="Swap sender and recipient — handy for return labels" data-i18n-title="swapTitle">
+          <span data-i18n="swap">⇅ Swap sender &amp; recipient</span>
+        </button>
+      </div>
+
+      <fieldset class="fs" data-party="to">
+        <legend><span data-i18n="toRecipient">To — recipient</span> <button type="button" class="linkbtn" data-clear="to" data-i18n="clear">clear</button></legend>
+        <!-- Someone else's address: the browser's own address profile must
+             never be offered here, so autofill is off on every field. -->
+        <div class="grid">
+          <label class="field"><span><span data-i18n="name">Name</span> <small data-i18n="required">required</small></span>
+            <input type="text" id="to-name" name="to-name" autocomplete="off"
+                   placeholder="Jane Doe" required></label>
+          <label class="field"><span><span data-i18n="company">Company</span> <small data-i18n="optional">optional</small></span>
+            <input type="text" id="to-company" name="to-company" autocomplete="off"
+                   placeholder=""></label>
+          <label class="field field--wide"><span><span data-i18n="streetAddress">Street address</span> <small data-i18n="oneLine">one line per row</small></span>
+            <textarea id="to-street" name="to-street" rows="2" autocomplete="off"
+                      required placeholder="12 Rue de Paris"></textarea></label>
+          <label class="field field--small"><span data-i18n="postcode">Postcode</span>
+            <input type="text" id="to-postcode" name="to-postcode" autocomplete="off"
+                   placeholder="75001"></label>
+          <label class="field"><span><span data-i18n="city">City</span> <small data-i18n="required">required</small></span>
+            <input type="text" id="to-city" name="to-city" autocomplete="off"
+                   placeholder="Paris" required></label>
+          <label class="field"><span><span data-i18n="country">Country</span> <small data-i18n="required">required</small></span>
+            <input type="text" id="to-country" name="to-country" list="countries"
+                   autocomplete="off" placeholder="France" required></label>
+          <label class="field"><span><span data-i18n="phone">Phone</span> <small data-i18n="optional">optional</small></span>
+            <input type="tel" id="to-phone" name="to-phone" autocomplete="off"
+                   placeholder="+33 1 23 45 67 89"></label>
+          <label class="field"><span>Email <small data-i18n="optional">optional</small></span>
+            <input type="email" id="to-email" name="to-email" autocomplete="off"
+                   placeholder="jane@example.com"></label>
+        </div>
+      </fieldset>
+
+      <p class="errors" id="errors" hidden></p>
+
+      <div class="actions">
+        <button type="button" id="print" class="btn btn--primary"><span data-i18n="printPdf">🖨 Print / Save as PDF</span></button>
+        <!-- id must not be "reset": a named control inside a form shadows
+             form.reset() via the form's named-element access. -->
+        <button type="button" id="reset-all" class="btn btn--ghost" data-i18n="resetAll">Reset everything</button>
+      </div>
+      <p class="hint">
+        <span data-i18n="printHintBefore">In the print dialog choose</span> <strong data-i18n="savePdf">Save as PDF</strong>, <span data-i18n="printHintMiddle">set margins to</span>
+        <strong data-i18n="none">None</strong> <span data-i18n="printHintAfter">and scale to</span> <strong>100 %</strong> <span data-i18n="printHintEnd">so the label keeps its real size.</span>
+      </p>
+
+    </form>
+  </section>
+
+  <section class="panel panel--preview">
+    <div class="toolbar">
+      <h2 data-i18n="preview">Preview</h2>
+      <span class="toolbar__note" id="size-note"></span>
+    </div>
+    <div class="preview-stage" id="stage">
+      <div class="sheet-wrap" id="sheet-wrap">
+        <div class="sheet" id="sheet" data-format="a6-on-a4"></div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<datalist id="sender-words">
+  <option value="Expéditeur" label="French">
+  <option value="Saatja" label="Estonian">
+  <option value="Absender" label="German">
+  <option value="Remitente" label="Spanish">
+  <option value="Mittente" label="Italian">
+  <option value="Remetente" label="Portuguese">
+  <option value="Afzender" label="Dutch">
+  <option value="Nadawca" label="Polish">
+  <option value="Lähettäjä" label="Finnish">
+  <option value="Avsändare" label="Swedish">
+  <option value="Отправитель" label="Russian">
+</datalist>
+
+<datalist id="recipient-words">
+  <option value="Destinataire" label="French">
+  <option value="Saaja" label="Estonian">
+  <option value="Empfänger" label="German">
+  <option value="Destinatario" label="Spanish / Italian">
+  <option value="Destinatário" label="Portuguese">
+  <option value="Ontvanger" label="Dutch">
+  <option value="Odbiorca" label="Polish">
+  <option value="Vastaanottaja" label="Finnish">
+  <option value="Mottagare" label="Swedish">
+  <option value="Получатель" label="Russian">
+</datalist>
+
+<datalist id="countries">
+  <option value="Austria"><option value="Belgium"><option value="Bulgaria">
+  <option value="Croatia"><option value="Cyprus"><option value="Czechia">
+  <option value="Denmark"><option value="Estonia"><option value="Finland">
+  <option value="France"><option value="Germany"><option value="Greece">
+  <option value="Hungary"><option value="Iceland"><option value="Ireland">
+  <option value="Italy"><option value="Latvia"><option value="Lithuania">
+  <option value="Luxembourg"><option value="Malta"><option value="Montenegro">
+  <option value="Netherlands"><option value="Norway"><option value="Poland">
+  <option value="Portugal"><option value="Romania"><option value="Serbia">
+  <option value="Slovakia"><option value="Slovenia"><option value="Spain">
+  <option value="Sweden"><option value="Switzerland"><option value="Ukraine">
+  <option value="United Kingdom"><option value="United States">
+  <option value="Canada"><option value="Australia"><option value="Japan">
+</datalist>
+
+<script src="app.js"></script>
+</body>
+</html>
